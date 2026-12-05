@@ -1,31 +1,21 @@
-
 const express = require('express');
-const app = express();
-
 const sql = require('mssql');
 const dbConfig = require('./dbConfig');
-const Joi = require('joi');
 
-// LAB 9 - JOI VALIDATION
-const copySchema = Joi.object({
-    isbn: Joi.string().length(10).required(),
-    copyNo: Joi.number().integer().min(1).required()
-});
+const authorController = require('./controllers/authorController');
+const bookController = require('./controllers/bookController');
+const bookCopyController = require('./controllers/bookCopyController');
+
+const app = express();
 
 app.use(express.json());
 
-// =====================================
 // WELCOME ROUTE
-// =====================================
-
 app.get('/', (req, res) => {
     res.send('Welcome to the Book Category API');
 });
 
-// =====================================
 // CATEGORIES
-// =====================================
-
 app.get('/categories', (req, res) => {
     res.json([
         { id: 1, name: 'Fiction' },
@@ -34,548 +24,78 @@ app.get('/categories', (req, res) => {
     ]);
 });
 
-// =====================================
 // ABOUT
-// =====================================
-
 app.get('/about', (req, res) => {
-    res.send('My name is Javier. I am a student learning Backend Development.');
+    res.send('My name is Evan. I am a student learning Backend Development.');
 });
 
-// =====================================
+// LAB 4 - DATABASE CONNECTION TEST
+app.get('/db-test', async (req, res) => {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .query('SELECT COUNT(*) AS Total FROM Author');
+
+        res.json({
+            connected: true,
+            authors: result.recordset[0].Total
+        });
+
+    } catch (err) {
+        console.error(err);
+
+        res.status(500).json({
+            connected: false,
+            error: 'Database error'
+        });
+
+    } finally {
+        if (pool) await pool.close();
+    }
+});
+
 // LAB 5 - AUTHORS
-// =====================================
+app.get('/authors', authorController.getAllAuthors);
+app.get('/authors/:id', authorController.getAuthorById);
+app.post('/authors', authorController.createAuthor);
+app.put('/authors/:id', authorController.updateAuthor);
+app.delete('/authors/:id', authorController.deleteAuthor);
 
-app.get('/authors', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const result = await connection.request().query(
-            'SELECT AuthorID AS id, Name AS name FROM Author'
-        );
-
-        res.json(result.recordset);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.get('/authors/:id', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const authorId = parseInt(req.params.id);
-
-        const result = await connection.request()
-            .input('id', sql.Int, authorId)
-            .query(
-                'SELECT AuthorID AS id, Name AS name FROM Author WHERE AuthorID = @id'
-            );
-
-        if (result.recordset.length === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.json(result.recordset[0]);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.post('/authors', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const { id, name } = req.body;
-
-        await connection.request()
-            .input('id', sql.Int, id)
-            .input('name', sql.VarChar, name)
-            .query(`
-                INSERT INTO Author (AuthorID, Name)
-                VALUES (@id, @name)
-            `);
-
-        res.status(201).json({ id, name });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.put('/authors/:id', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const authorId = parseInt(req.params.id);
-        const { name } = req.body;
-
-        const result = await connection.request()
-            .input('id', sql.Int, authorId)
-            .input('name', sql.VarChar, name)
-            .query(`
-                UPDATE Author
-                SET Name = @name
-                WHERE AuthorID = @id
-            `);
-
-        if (result.rowsAffected[0] === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.json({ id: authorId, name });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.delete('/authors/:id', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const authorId = parseInt(req.params.id);
-
-        const result = await connection.request()
-            .input('id', sql.Int, authorId)
-            .query('DELETE FROM Author WHERE AuthorID = @id');
-
-        if (result.rowsAffected[0] === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.status(204).send();
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// =====================================
 // LAB 6 + LAB 10 - BOOKS
-// =====================================
+app.get('/books', bookController.getAllBooks);
+app.get('/books/:isbn', bookController.getBookByIsbn);
+app.post('/books', bookController.addBook);
+
+// LAB 7, 8, 9 + LAB 11 - BOOK COPIES
+app.get('/books/:isbn/copies/:copyNo', bookCopyController.getCopy);
+
+app.put(
+    '/books/:isbn/copies/:copyNo',
+    bookCopyController.updateRentalRate
+);
+
+app.delete(
+    '/books/:isbn/copies/:copyNo',
+    bookCopyController.deleteCopy
+);
+
+app.put(
+    '/books/:isbn/copies/:copyNo/rent',
+    bookCopyController.rentCopy
+);
+
+app.put(
+    '/books/:isbn/copies/:copyNo/return',
+    bookCopyController.returnCopy
+);
+
+// LAB 11 - ADD A COPY
+app.post('/books/:isbn/copies', bookCopyController.createCopy);
 
-// GET all books or search books by title
-app.get('/books', async (req, res) => {
-    const { title } = req.query;
-
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const request = connection.request();
-
-        let query = 'SELECT ISBN, Title, YearPublish, PublisherID, BookCat FROM Book';
-
-        if (title) {
-            query += " WHERE Title LIKE '%' + @title + '%'";
-
-            request.input('title', sql.VarChar(200), title);
-        }
-
-        const result = await request.query(query);
-
-        res.status(200).json(result.recordset);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Server error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// GET one book
-app.get('/books/:isbn', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const result = await connection.request()
-            .input('isbn', sql.Char(10), req.params.isbn)
-            .query(`
-                SELECT ISBN, Title, YearPublish, PublisherID, BookCat
-                FROM Book
-                WHERE ISBN = @isbn
-            `);
-
-        if (result.recordset.length === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.json(result.recordset[0]);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// POST new book and author
-app.post('/books', async (req, res) => {
-    let connection;
-    let transaction;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const {
-            isbn,
-            title,
-            yearPublish,
-            publisherId,
-            bookCat,
-            authorId
-        } = req.body;
-
-        transaction = new sql.Transaction(connection);
-
-        await transaction.begin();
-
-        await transaction.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('title', sql.VarChar(200), title)
-            .input('yearPublish', sql.Char(4), yearPublish)
-            .input('publisherId', sql.SmallInt, publisherId)
-            .input('bookCat', sql.Char(2), bookCat)
-            .query(`
-                INSERT INTO Book
-                (ISBN, Title, YearPublish, PublisherID, BookCat)
-                VALUES
-                (@isbn, @title, @yearPublish, @publisherId, @bookCat)
-            `);
-
-        await transaction.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('authorId', sql.SmallInt, authorId)
-            .query(`
-                INSERT INTO BookAuthor (ISBN, AuthorID)
-                VALUES (@isbn, @authorId)
-            `);
-
-        await transaction.commit();
-
-        res.status(201).json({ isbn, title });
-
-    } catch (err) {
-        if (transaction) {
-            try {
-                await transaction.rollback();
-            } catch (rollbackError) {
-                console.error(rollbackError);
-            }
-        }
-
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// =====================================
-// LAB 7 - BOOK COPIES
-// =====================================
-
-app.get('/books/:isbn/copies/:copyNo', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const request = connection.request();
-
-        request.input('isbn', sql.Char(10), req.params.isbn);
-        request.input('copyNo', sql.TinyInt, req.params.copyNo);
-
-        const result = await request.query(
-            'SELECT ISBN, CopyNo, RentalRate, Status FROM BookCopy ' +
-            'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-        );
-
-        if (result.recordset.length === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.status(200).json(result.recordset[0]);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.put('/books/:isbn/copies/:copyNo', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const request = connection.request();
-
-        request.input('isbn', sql.Char(10), req.params.isbn);
-        request.input('copyNo', sql.TinyInt, req.params.copyNo);
-        request.input('rentalRate', sql.SmallMoney, req.body.rentalRate);
-
-        const result = await request.query(
-            'UPDATE BookCopy SET RentalRate = @rentalRate ' +
-            'OUTPUT INSERTED.* ' +
-            'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-        );
-
-        if (result.rowsAffected[0] === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.status(200).json(result.recordset[0]);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-app.delete('/books/:isbn/copies/:copyNo', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const request = connection.request();
-
-        request.input('isbn', sql.Char(10), req.params.isbn);
-        request.input('copyNo', sql.TinyInt, req.params.copyNo);
-
-        const result = await request.query(
-            'DELETE FROM BookCopy ' +
-            'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-        );
-
-        if (result.rowsAffected[0] === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.status(204).send();
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// =====================================
-// LAB 8 - CHECK HELPER
-// =====================================
-
-async function checkAvailable(isbn, copyNo) {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const result = await connection.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                'SELECT Status FROM BookCopy WHERE ISBN = @isbn AND CopyNo = @copyNo'
-            );
-
-        if (result.recordset.length === 0) {
-            return null;
-        }
-
-        return result.recordset[0].Status === 'D';
-
-    } finally {
-        if (connection) await connection.close();
-    }
-}
-
-// =====================================
-// LAB 8 - RENT HELPER
-// =====================================
-
-async function markRented(isbn, copyNo) {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        await connection.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                "UPDATE BookCopy SET Status = 'M' WHERE ISBN = @isbn AND CopyNo = @copyNo"
-            );
-
-    } finally {
-        if (connection) await connection.close();
-    }
-}
-
-// =====================================
-// LAB 8 + LAB 9 - RENT ROUTE
-// =====================================
-
-app.put('/books/:isbn/copies/:copyNo/rent', async (req, res) => {
-
-    console.log('RENT ROUTE HIT:', req.params);
-
-    const { error, value } = copySchema.validate(req.params);
-
-    console.log('JOI VALIDATION ERROR:', error);
-
-    if (error) {
-        return res.status(400).json({
-            error: error.details[0].message
-        });
-    }
-
-    const isbn = value.isbn;
-    const copyNo = value.copyNo;
-
-    try {
-        const available = await checkAvailable(isbn, copyNo);
-
-        if (available === null) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        if (available === false) {
-            return res.status(409).json({
-                error: 'Copy is already rented'
-            });
-        }
-
-        await markRented(isbn, copyNo);
-
-        res.status(200).json({
-            ISBN: isbn,
-            copyNo: copyNo,
-            Status: 'M'
-        });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Server error' });
-    }
-});
-
-// =====================================
-// LAB 9 - RETURN HELPER
-// =====================================
-
-async function markReturned(isbn, copyNo) {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        await connection.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                "UPDATE BookCopy SET Status = 'D' WHERE ISBN = @isbn AND CopyNo = @copyNo"
-            );
-
-    } finally {
-        if (connection) await connection.close();
-    }
-}
-
-// =====================================
-// LAB 9 - RETURN ROUTE
-// =====================================
-
-app.put('/books/:isbn/copies/:copyNo/return', async (req, res) => {
-
-    const { error, value } = copySchema.validate(req.params);
-
-    if (error) {
-        return res.status(400).json({
-            error: error.details[0].message
-        });
-    }
-
-    try {
-        const available = await checkAvailable(value.isbn, value.copyNo);
-
-        if (available === null) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        if (available === true) {
-            return res.status(409).json({
-                error: 'Copy is not rented'
-            });
-        }
-
-        await markReturned(value.isbn, value.copyNo);
-
-        res.status(200).json({
-            ISBN: value.isbn,
-            copyNo: value.copyNo,
-            Status: 'D'
-        });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Server error' });
-    }
-});
-
-// =====================================
 // START SERVER
-// =====================================
-
 const PORT = 3000;
 
 app.listen(PORT, () => {
