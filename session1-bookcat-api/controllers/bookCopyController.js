@@ -1,4 +1,3 @@
-
 const Joi = require('joi');
 
 const bookCopyModel = require('../models/bookCopyModel');
@@ -46,7 +45,7 @@ async function getCopy(req, res) {
 }
 
 // UPDATE RENTAL RATE
-async function updateRentalRate(req, res) {
+async function updateRate(req, res) {
     const { error, value } = Joi.object({
         rentalRate: Joi.number().required()
     }).validate(req.body || {});
@@ -66,7 +65,7 @@ async function updateRentalRate(req, res) {
     }
 
     try {
-        const copy = await bookCopyModel.updateRentalRate(
+        const copy = await bookCopyModel.updateRate(
             params.value.isbn,
             params.value.copyNo,
             value.rentalRate
@@ -271,7 +270,7 @@ async function createCopy(req, res) {
 // EXPORT FUNCTIONS
 module.exports = {
     getCopy,
-    updateRentalRate,
+    updateRate,
     deleteCopy,
     rentCopy,
     returnCopy,

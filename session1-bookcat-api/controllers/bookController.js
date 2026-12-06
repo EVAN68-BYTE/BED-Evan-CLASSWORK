@@ -1,3 +1,4 @@
+
 const bookModel = require('../models/bookModel');
 
 // GET ALL BOOKS OR SEARCH BY TITLE
@@ -30,10 +31,10 @@ async function getBookByIsbn(req, res) {
     }
 }
 
-// ADD NEW BOOK AND AUTHOR
-async function addBook(req, res) {
+// CREATE BOOK AND AUTHOR
+async function createBook(req, res) {
     try {
-        const book = await bookModel.addBook(req.body || {});
+        const book = await bookModel.createBook(req.body || {});
 
         res.status(201).json(book);
 
@@ -47,5 +48,5 @@ async function addBook(req, res) {
 module.exports = {
     getAllBooks,
     getBookByIsbn,
-    addBook
+    createBook
 };

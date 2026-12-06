@@ -38,13 +38,9 @@ app.get('/about', (req, res) => {
 // =====================================
 
 app.get('/authors', authorController.getAllAuthors);
-
 app.get('/authors/:id', authorController.getAuthorById);
-
 app.post('/authors', authorController.createAuthor);
-
 app.put('/authors/:id', authorController.updateAuthor);
-
 app.delete('/authors/:id', authorController.deleteAuthor);
 
 // =====================================
@@ -52,10 +48,8 @@ app.delete('/authors/:id', authorController.deleteAuthor);
 // =====================================
 
 app.get('/books', bookController.getAllBooks);
-
 app.get('/books/:isbn', bookController.getBookByIsbn);
-
-app.post('/books', bookController.addBook);
+app.post('/books', bookController.createBook);
 
 // =====================================
 // LAB 7, 8, 9 + LAB 11 - BOOK COPIES
@@ -70,7 +64,7 @@ app.get(
 // UPDATE RENTAL RATE
 app.put(
     '/books/:isbn/copies/:copyNo',
-    bookCopyController.updateRentalRate
+    bookCopyController.updateRate
 );
 
 // DELETE BOOK COPY

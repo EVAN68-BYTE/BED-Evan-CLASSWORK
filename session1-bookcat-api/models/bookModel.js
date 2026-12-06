@@ -53,8 +53,8 @@ async function getBookByIsbn(isbn) {
     }
 }
 
-// ADD NEW BOOK AND AUTHOR
-async function addBook(book) {
+// CREATE BOOK AND AUTHOR
+async function createBook(book) {
     let pool;
     let transaction;
 
@@ -119,5 +119,5 @@ async function addBook(book) {
 module.exports = {
     getAllBooks,
     getBookByIsbn,
-    addBook
+    createBook
 };

@@ -1,3 +1,4 @@
+
 const sql = require('mssql');
 const dbConfig = require('../dbConfig');
 
@@ -25,7 +26,7 @@ async function getCopy(isbn, copyNo) {
 }
 
 // UPDATE RENTAL RATE
-async function updateRentalRate(isbn, copyNo, rentalRate) {
+async function updateRate(isbn, copyNo, rentalRate) {
     let pool;
 
     try {
@@ -183,7 +184,7 @@ async function addCopy(isbn, copyNo, rentalRate) {
 // EXPORT FUNCTIONS
 module.exports = {
     getCopy,
-    updateRentalRate,
+    updateRate,
     deleteCopy,
     checkAvailable,
     markRented,
