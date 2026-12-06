@@ -3,6 +3,8 @@ const app = express();
 
 const sql = require('mssql');
 const dbConfig = require('./dbConfig');
+
+const bookController = require('./controllers/bookController');
 const bookCopyController = require('./controllers/bookCopyController');
 
 app.use(express.json());
@@ -178,135 +180,16 @@ app.delete('/authors/:id', async (req, res) => {
 
 // =====================================
 // LAB 6 + LAB 10 - BOOKS
+// CHECKPOINT 2
 // =====================================
 
-// GET all books or search books by title
-app.get('/books', async (req, res) => {
-    const { title } = req.query;
-
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const request = connection.request();
-
-        let query = 'SELECT ISBN, Title, YearPublish, PublisherID, BookCat FROM Book';
-
-        if (title) {
-            query += " WHERE Title LIKE '%' + @title + '%'";
-
-            request.input('title', sql.VarChar(200), title);
-        }
-
-        const result = await request.query(query);
-
-        res.status(200).json(result.recordset);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Server error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// GET one book
-app.get('/books/:isbn', async (req, res) => {
-    let connection;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const result = await connection.request()
-            .input('isbn', sql.Char(10), req.params.isbn)
-            .query(`
-                SELECT ISBN, Title, YearPublish, PublisherID, BookCat
-                FROM Book
-                WHERE ISBN = @isbn
-            `);
-
-        if (result.recordset.length === 0) {
-            return res.status(404).json({ error: 'Not found' });
-        }
-
-        res.json(result.recordset[0]);
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
-
-// POST new book and author
-app.post('/books', async (req, res) => {
-    let connection;
-    let transaction;
-
-    try {
-        connection = await sql.connect(dbConfig);
-
-        const {
-            isbn,
-            title,
-            yearPublish,
-            publisherId,
-            bookCat,
-            authorId
-        } = req.body;
-
-        transaction = new sql.Transaction(connection);
-
-        await transaction.begin();
-
-        await transaction.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('title', sql.VarChar(200), title)
-            .input('yearPublish', sql.Char(4), yearPublish)
-            .input('publisherId', sql.SmallInt, publisherId)
-            .input('bookCat', sql.Char(2), bookCat)
-            .query(`
-                INSERT INTO Book
-                (ISBN, Title, YearPublish, PublisherID, BookCat)
-                VALUES
-                (@isbn, @title, @yearPublish, @publisherId, @bookCat)
-            `);
-
-        await transaction.request()
-            .input('isbn', sql.Char(10), isbn)
-            .input('authorId', sql.SmallInt, authorId)
-            .query(`
-                INSERT INTO BookAuthor (ISBN, AuthorID)
-                VALUES (@isbn, @authorId)
-            `);
-
-        await transaction.commit();
-
-        res.status(201).json({ isbn, title });
-
-    } catch (err) {
-        if (transaction) {
-            try {
-                await transaction.rollback();
-            } catch (rollbackError) {
-                console.error(rollbackError);
-            }
-        }
-
-        console.error(err);
-        res.status(500).json({ error: 'Database error' });
-
-    } finally {
-        if (connection) await connection.close();
-    }
-});
+app.get('/books', bookController.getAllBooks);
+app.get('/books/:isbn', bookController.getBookByIsbn);
+app.post('/books', bookController.createBook);
 
 // =====================================
-// LAB 7 - BOOK COPIES (CHECKPOINT 1)
+// LAB 7 - BOOK COPIES
+// CHECKPOINT 1
 // =====================================
 
 app.get('/books/:isbn/copies/:copyNo', bookCopyController.getCopy);
