@@ -37,7 +37,6 @@ app.get('/about', (req, res) => {
 
 // =====================================
 // LAB 5 - AUTHORS
-// CHECKPOINT 3
 // =====================================
 
 app.get('/authors', authorController.getAllAuthors);
@@ -48,7 +47,6 @@ app.delete('/authors/:id', authorController.deleteAuthor);
 
 // =====================================
 // LAB 6 + LAB 10 - BOOKS
-// CHECKPOINT 2
 // =====================================
 
 app.get('/books', bookController.getAllBooks);
@@ -56,8 +54,7 @@ app.get('/books/:isbn', bookController.getBookByIsbn);
 app.post('/books', bookController.createBook);
 
 // =====================================
-// LAB 7 - BOOK COPIES
-// CHECKPOINT 1
+// LAB 7, 8, 9 - BOOK COPIES
 // =====================================
 
 app.get('/books/:isbn/copies/:copyNo', bookCopyController.getCopy);
@@ -65,6 +62,12 @@ app.put('/books/:isbn/copies/:copyNo', bookCopyController.updateRate);
 app.delete('/books/:isbn/copies/:copyNo', bookCopyController.deleteCopy);
 app.put('/books/:isbn/copies/:copyNo/rent', bookCopyController.rentCopy);
 app.put('/books/:isbn/copies/:copyNo/return', bookCopyController.returnCopy);
+
+// =====================================
+// LAB 11 - ADD A COPY
+// =====================================
+
+app.post('/books/:isbn/copies', bookCopyController.createCopy);
 
 // =====================================
 // START SERVER

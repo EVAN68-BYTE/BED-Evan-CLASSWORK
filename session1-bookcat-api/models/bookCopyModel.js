@@ -11,10 +11,11 @@ async function getCopy(isbn, copyNo) {
         const result = await pool.request()
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                'SELECT ISBN, CopyNo, RentalRate, Status FROM BookCopy ' +
-                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-            );
+            .query(`
+                SELECT ISBN, CopyNo, RentalRate, Status
+                FROM BookCopy
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
 
         return result.recordset[0] || null;
 
@@ -23,7 +24,7 @@ async function getCopy(isbn, copyNo) {
     }
 }
 
-// UPDATE BOOK COPY RENTAL RATE
+// UPDATE RENTAL RATE
 async function updateRate(isbn, copyNo, rentalRate) {
     let pool;
 
@@ -34,11 +35,12 @@ async function updateRate(isbn, copyNo, rentalRate) {
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
             .input('rentalRate', sql.SmallMoney, rentalRate)
-            .query(
-                'UPDATE BookCopy SET RentalRate = @rentalRate ' +
-                'OUTPUT INSERTED.* ' +
-                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-            );
+            .query(`
+                UPDATE BookCopy
+                SET RentalRate = @rentalRate
+                OUTPUT INSERTED.*
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
 
         return result.recordset[0] || null;
 
@@ -57,10 +59,10 @@ async function deleteCopy(isbn, copyNo) {
         const result = await pool.request()
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                'DELETE FROM BookCopy ' +
-                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-            );
+            .query(`
+                DELETE FROM BookCopy
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
 
         return result.rowsAffected[0];
 
@@ -79,10 +81,11 @@ async function checkAvailable(isbn, copyNo) {
         const result = await pool.request()
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                'SELECT Status FROM BookCopy ' +
-                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
-            );
+            .query(`
+                SELECT Status
+                FROM BookCopy
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
 
         if (result.recordset.length === 0) {
             return null;
@@ -95,7 +98,7 @@ async function checkAvailable(isbn, copyNo) {
     }
 }
 
-// MARK BOOK COPY AS RENTED
+// MARK COPY AS RENTED
 async function markRented(isbn, copyNo) {
     let pool;
 
@@ -105,16 +108,18 @@ async function markRented(isbn, copyNo) {
         await pool.request()
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                "UPDATE BookCopy SET Status = 'M' WHERE ISBN = @isbn AND CopyNo = @copyNo"
-            );
+            .query(`
+                UPDATE BookCopy
+                SET Status = 'M'
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
 
     } finally {
         if (pool) await pool.close();
     }
 }
 
-// MARK BOOK COPY AS RETURNED
+// MARK COPY AS RETURNED
 async function markReturned(isbn, copyNo) {
     let pool;
 
@@ -124,9 +129,43 @@ async function markReturned(isbn, copyNo) {
         await pool.request()
             .input('isbn', sql.Char(10), isbn)
             .input('copyNo', sql.TinyInt, copyNo)
-            .query(
-                "UPDATE BookCopy SET Status = 'D' WHERE ISBN = @isbn AND CopyNo = @copyNo"
-            );
+            .query(`
+                UPDATE BookCopy
+                SET Status = 'D'
+                WHERE ISBN = @isbn AND CopyNo = @copyNo
+            `);
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// LAB 11 - ADD A COPY
+async function addCopy(isbn, copyNo, rentalRate) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .input('rentalRate', sql.SmallMoney, rentalRate)
+            .query(`
+                INSERT INTO BookCopy
+                    (ISBN, CopyNo, RentalRate, Status, DateIn)
+                OUTPUT INSERTED.*
+                VALUES
+                    (
+                        @isbn,
+                        @copyNo,
+                        @rentalRate,
+                        'D',
+                        CAST(GETDATE() AS date)
+                    )
+            `);
+
+        return result.recordset[0];
 
     } finally {
         if (pool) await pool.close();
@@ -140,5 +179,6 @@ module.exports = {
     deleteCopy,
     checkAvailable,
     markRented,
-    markReturned
+    markReturned,
+    addCopy
 };
