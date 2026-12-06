@@ -1,0 +1,144 @@
+const sql = require('mssql');
+const dbConfig = require('../dbConfig');
+
+// GET ONE BOOK COPY
+async function getCopy(isbn, copyNo) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .query(
+                'SELECT ISBN, CopyNo, RentalRate, Status FROM BookCopy ' +
+                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
+            );
+
+        return result.recordset[0] || null;
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// UPDATE BOOK COPY RENTAL RATE
+async function updateRate(isbn, copyNo, rentalRate) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .input('rentalRate', sql.SmallMoney, rentalRate)
+            .query(
+                'UPDATE BookCopy SET RentalRate = @rentalRate ' +
+                'OUTPUT INSERTED.* ' +
+                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
+            );
+
+        return result.recordset[0] || null;
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// DELETE BOOK COPY
+async function deleteCopy(isbn, copyNo) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .query(
+                'DELETE FROM BookCopy ' +
+                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
+            );
+
+        return result.rowsAffected[0];
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// CHECK WHETHER BOOK COPY IS AVAILABLE
+async function checkAvailable(isbn, copyNo) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        const result = await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .query(
+                'SELECT Status FROM BookCopy ' +
+                'WHERE ISBN = @isbn AND CopyNo = @copyNo'
+            );
+
+        if (result.recordset.length === 0) {
+            return null;
+        }
+
+        return result.recordset[0].Status === 'D';
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// MARK BOOK COPY AS RENTED
+async function markRented(isbn, copyNo) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .query(
+                "UPDATE BookCopy SET Status = 'M' WHERE ISBN = @isbn AND CopyNo = @copyNo"
+            );
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// MARK BOOK COPY AS RETURNED
+async function markReturned(isbn, copyNo) {
+    let pool;
+
+    try {
+        pool = await new sql.ConnectionPool(dbConfig).connect();
+
+        await pool.request()
+            .input('isbn', sql.Char(10), isbn)
+            .input('copyNo', sql.TinyInt, copyNo)
+            .query(
+                "UPDATE BookCopy SET Status = 'D' WHERE ISBN = @isbn AND CopyNo = @copyNo"
+            );
+
+    } finally {
+        if (pool) await pool.close();
+    }
+}
+
+// EXPORT FUNCTIONS
+module.exports = {
+    getCopy,
+    updateRate,
+    deleteCopy,
+    checkAvailable,
+    markRented,
+    markReturned
+};
